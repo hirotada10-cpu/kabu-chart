@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Kabu Chart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* Layout: terminal-style workspace. Header strip with quote + controls, stacked synced panes, notes below. */
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --line: #dde2ea;
+  --fg: #18202b;
+  --muted: #5d6878;
+  --accent: #1f5fd6;
+  --up: #d23a3a;
+  --down: #1f6fd0;
+  --grid: #edf0f5;
+  --ma1: #d98a00; --ma2: #2c9a5a; --ma3: #8a4fd0;
+  --tenkan: #e0456b; --kijun: #2f6fe0; --chikou: #8a8f99;
+  --spanA: #2ea36b; --spanB: #d2603a;
+  --cloudUp: rgba(46,163,107,0.16); --cloudDn: rgba(210,96,58,0.16);
+  --bb: #7d8aa0;
+  --f-ui: "IBM Plex Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1218; --panel: #141a22; --line: #26303c; --fg: #e4e9f0; --muted: #8e9aab; --accent: #6ea2ff;
+  --up: #f0605a; --down: #4f9bff; --grid: #1b222c;
+  --ma1: #f0a73a; --ma2: #48c07c; --ma3: #b48cff;
+  --tenkan: #ff6f8e; --kijun: #6ea2ff; --chikou: #9aa3b0; --spanA: #48c07c; --spanB: #f0855a;
+  --cloudUp: rgba(72,192,124,0.17); --cloudDn: rgba(240,133,90,0.17); --bb: #8d9ab0;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1218; --panel: #141a22; --line: #26303c; --fg: #e4e9f0; --muted: #8e9aab; --accent: #6ea2ff;
+  --up: #f0605a; --down: #4f9bff; --grid: #1b222c;
+  --ma1: #f0a73a; --ma2: #48c07c; --ma3: #b48cff;
+  --tenkan: #ff6f8e; --kijun: #6ea2ff; --chikou: #9aa3b0; --spanA: #48c07c; --spanB: #f0855a;
+  --cloudUp: rgba(72,192,124,0.17); --cloudDn: rgba(240,133,90,0.17); --bb: #8d9ab0;
+  color-scheme: dark }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-ui); font-size: 14px; }
+.wrap { padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-block: 12px 32px; max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+@media (min-width: 420px) { .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); } }
+
+.quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.quote .name { font-size: 18px; font-weight: 700; text-wrap: balance; min-width: 0; }
+.quote .code { font-family: var(--f-num); color: var(--muted); font-size: 13px; }
+.quote .px { font-family: var(--f-num); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.quote .chg { font-family: var(--f-num); font-size: 14px; font-variant-numeric: tabular-nums; }
+.quote .asof { color: var(--muted); font-size: 12px; }
+.pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); letter-spacing: .04em; }
+.pill.demo { border-color: var(--ma1); color: var(--ma1); }
+.up { color: var(--up); } .down { color: var(--down); }
+
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+select, button, input[type=number] { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; min-height: 34px; }
+select { max-width: 100%; min-width: 0; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--panel); min-height: 32px; padding: 5px 12px; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--panel); }
+.btn-primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; padding: 4px 10px; min-height: 30px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; }
+.chip .sw { width: 10px; height: 3px; border-radius: 2px; background: var(--muted); }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
+.chip[aria-pressed="false"] { color: var(--muted); }
+
+.charts { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.pane { position: relative; border-top: 1px solid var(--line); }
+.pane:first-child { border-top: 0; }
+.pane .cv { position: absolute; inset: 0; }
+.pane .chart { position: absolute; inset: 0; }
+.pane.main { height: clamp(300px, 52vh, 620px); }
+.pane.sub { height: 120px; }
+.pane.sub.last { height: 146px; }
+@media (min-width: 900px) { .pane.sub { height: 140px; } .pane.sub.last { height: 166px; } }
+@media (max-width: 600px) { .legend { font-size: 10.5px; } }
+.legend { position: absolute; left: 8px; top: 6px; z-index: 3; pointer-events: none; font-family: var(--f-num); font-size: 11.5px; line-height: 1.5; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0 10px; max-width: calc(100% - 80px); }
+.legend .t { font-family: var(--f-ui); font-weight: 700; color: var(--fg); }
+.legend span { white-space: nowrap; }
+.legend .k { color: var(--muted); }
+
+details.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 14px; }
+details.panel > summary { cursor: pointer; padding: 10px 0; font-weight: 500; }
+details.panel[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.params { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; padding-bottom: 14px; }
+.params label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.params input { width: 100%; font-family: var(--f-num); }
+.note { color: var(--muted); font-size: 13px; line-height: 1.7; max-width: 72ch; padding-bottom: 14px; }
+.note code, pre { font-family: var(--f-num); font-size: 12px; }
+pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow-x: auto; color: var(--fg); margin: 6px 0; }
+.toast { min-height: 1.4em; font-size: 13px; color: var(--muted); }
+.toast.err { color: var(--up); }
+.mylist { display: flex; flex-direction: column; gap: 6px; padding-bottom: 14px; }
+.mylist .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.mylist .row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.credit { color: var(--muted); font-size: 12px; }
+.credit a { color: var(--accent); }
+.loading { padding: 40px 16px; text-align: center; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="quote" id="quote">
+    <span class="name" id="qName">読み込み中…</span>
+    <span class="code" id="qCode"></span>
+    <span class="px" id="qPx"></span>
+    <span class="chg" id="qChg"></span>
+    <span class="asof" id="qAsof"></span>
+    <span class="pill" id="qPill" hidden></span>
+  </div>
+
+  <div class="bar">
+    <select id="symSel" aria-label="銘柄"></select>
+    <button id="uploadBtn" class="btn-primary" type="button">CSVを読み込む</button>
+    <input id="fileIn" type="file" accept=".csv,.txt,text/csv" multiple hidden>
+    <div class="seg" role="group" aria-label="足の種類">
+      <button type="button" data-tf="D" aria-pressed="true">日足</button>
+      <button type="button" data-tf="W" aria-pressed="false">週足</button>
+      <button type="button" data-tf="M" aria-pressed="false">月足</button>
+    </div>
+    <div class="seg" role="group" aria-label="表示期間">
+      <button type="button" data-rg="60">3M</button>
+      <button type="button" data-rg="125">6M</button>
+      <button type="button" data-rg="250">1Y</button>
+      <button type="button" data-rg="0">全期間</button>
+    </div>
+  </div>
+
+  <div class="chips" id="chips" aria-label="インジケーター"></div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <div class="charts" id="charts"><div class="loading">チャートを準備しています…</div></div>
+
+  <details class="panel" id="paramPanel">
+    <summary>パラメータ設定</summary>
+    <div class="params" id="params"></div>
+    <div class="bar" style="padding-bottom:14px">
+      <button type="button" id="resetParams">初期値に戻す</button>
+      <button type="button" id="colorMode">ローソク足の色: 日本式(陽線赤)</button>
+    </div>
+  </details>
+
+  <details class="panel" id="myPanel">
+    <summary>読み込んだ銘柄</summary>
+    <div class="note">読み込んだCSVはこのブラウザの中だけに保存されます。PCとスマホでは別々に読み込んでください。</div>
+    <div class="mylist" id="myList"></div>
+  </details>
+
+  <details class="panel">
+    <summary>CSVの形式とデータの入手先</summary>
+    <div class="note">
+      日付・始値・高値・安値・終値・出来高の列があるCSVを読み込めます。見出しは日本語でも英語でも構いません。Shift_JISとUTF-8の両方に対応しています。日付は <code>2025/01/06</code>、<code>2025-01-06</code>、<code>20250106</code> の形に対応しています。
+      <pre>日付,始値,高値,安値,終値,出来高
+2025/01/06,2850,2880,2832,2861,12345600
+2025/01/07,2866,2901,2855,2894,10982300</pre>
+      ファイル名が銘柄名になります(例: <code>7203_トヨタ.csv</code> → コード7203、名前トヨタ)。証券会社の取引ツールや株価サイトのCSVダウンロード機能で入手したファイルを想定しています。データの利用条件は入手元の規約に従ってください。
+    </div>
+  </details>
+
+  <div class="credit">チャート描画: <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>(Apache-2.0)。「毎日自動更新」の株価は yfinance 経由で Yahoo!ファイナンスから非公式に取得しています(平日17時ごろ更新、個人利用の範囲で)。デモ銘柄の価格は乱数で作った架空のデータです。</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const LS_KEY = 'kabuchart.v1';
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch (e) { return {}; } },
+  set(v) { try { localStorage.setItem(LS_KEY, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+let saved = store.get();
+saved.mine = saved.mine || {};          // id -> {name, code, bars:[[t,o,h,l,c,v],...]}
+saved.on = saved.on || null;
+saved.params = saved.params || null;
+
+/* ---------- parameters ---------- */
+const DEFAULT_PARAMS = { ma1: 5, ma2: 25, ma3: 75, bbN: 20, bbK: 2, ichiT: 9, ichiK: 26, ichiS: 52, rsi: 14, macdF: 12, macdS: 26, macdSig: 9, roc: 12, stK: 14, stD: 3, stSD: 3 };
+const PARAM_LABELS = { ma1: '移動平均 短期', ma2: '移動平均 中期', ma3: '移動平均 長期', bbN: 'ボリンジャー 期間', bbK: 'ボリンジャー σ', ichiT: '一目 転換線', ichiK: '一目 基準線', ichiS: '一目 先行スパンB', rsi: 'RSI 期間', macdF: 'MACD 短期EMA', macdS: 'MACD 長期EMA', macdSig: 'MACD シグナル', roc: 'ROC 期間', stK: 'ストキャス %K', stD: 'ストキャス %D', stSD: 'ストキャス Slow%D' };
+let P = Object.assign({}, DEFAULT_PARAMS, saved.params || {});
+
+/* ---------- indicator toggles ---------- */
+const IND = [
+  { id: 'ma', label: '移動平均', where: 'main', sw: '--ma2' },
+  { id: 'bb', label: 'ボリンジャー', where: 'main', sw: '--bb' },
+  { id: 'ichi', label: '一目均衡表', where: 'main', sw: '--spanA' },
+  { id: 'vol', label: '出来高', where: 'sub', sw: '--muted' },
+  { id: 'rsi', label: 'RSI', where: 'sub', sw: '--ma3' },
+  { id: 'macd', label: 'MACD', where: 'sub', sw: '--kijun' },
+  { id: 'roc', label: 'ROC', where: 'sub', sw: '--ma1' },
+  { id: 'stoch', label: 'ストキャス', where: 'sub', sw: '--tenkan' },
+];
+let ON = Object.assign({ ma: true, bb: false, ichi: true, vol: true, rsi: true, macd: true, roc: true, stoch: false }, saved.on || {});
+let jpColors = saved.jpColors !== false;
+
+/* ---------- demo data (fictional) ---------- */
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeDemo(seed, start, vol, drift, baseVolu) {
+  const rnd = mulberry32(seed); const bars = [];
+  const d = new Date(Date.UTC(2023, 0, 4)); const end = new Date(Date.UTC(2026, 10, 30));
+  let p = start; let regime = drift;
+  const gauss = () => { let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  while (d <= end) {
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) {
+      if (rnd() < 0.02) regime = drift * (rnd() < 0.5 ? -1.5 : 2);
+      const o = p * (1 + gauss() * vol * 0.35);
+      const c = o * (1 + regime + gauss() * vol);
+      const h = Math.max(o, c) * (1 + Math.abs(gauss()) * vol * 0.5);
+      const l = Math.min(o, c) * (1 - Math.abs(gauss()) * vol * 0.5);
+      const tick = p > 5000 ? 10 : p > 3000 ? 5 : 1;
+      const r = (x) => Math.max(tick, Math.round(x / tick) * tick);
+      const v = Math.round(baseVolu * (0.5 + rnd() * 1.2) * (1 + Math.abs(c - o) / o * 20) / 100) * 100;
+      bars.push([d.toISOString().slice(0, 10), r(o), r(h), r(l), r(c), v]);
+      p = c;
+    }
+    d.setUTCDate(d.getUTCDate() + 1);
+  }
+  bars.forEach(b => { b[2] = Math.max(b[1], b[2], b[4]); b[3] = Math.min(b[1], b[3], b[4]); });
+  return bars;
+}
+let AUTO = {}; let autoUpdated = '';
+const DEMOS = {
+  'demo:a': { name: 'デモ銘柄A(架空データ)', code: 'DEMO-A', demo: true, gen: () => makeDemo(7203, 2400, 0.016, 0.0006, 9000000) },
+  'demo:b': { name: 'デモ銘柄B(架空データ)', code: 'DEMO-B', demo: true, gen: () => makeDemo(6758, 12500, 0.021, 0.0004, 3000000) },
+  'demo:c': { name: 'デモ銘柄C(架空データ)', code: 'DEMO-C', demo: true, gen: () => makeDemo(9984, 860, 0.026, -0.0002, 20000000) },
+};
+
+/* ---------- CSV parsing ---------- */
+function decodeBytes(buf) {
+  const u8 = new Uint8Array(buf);
+  let txt = new TextDecoder('utf-8').decode(u8);
+  if (txt.includes('\uFFFD')) { try { txt = new TextDecoder('shift_jis').decode(u8); } catch (e) {} }
+  return txt.replace(/^﻿/, '');
+}
+function splitLine(line, delim) {
+  const out = []; let cur = ''; let q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true; else if (ch === delim) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur); return out.map(s => s.trim());
+}
+function parseDate(s) {
+  s = String(s).trim();
+  let m = s.match(/^(\d{4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/);
+  if (!m) { const m2 = s.match(/^(\d{4})(\d{2})(\d{2})$/); if (m2) m = m2; }
+  if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const num = (s) => { if (s == null) return NaN; const t = String(s).replace(/[,\s円株"]/g, ''); if (t === '' || t === '-' || t === '--') return NaN; return Number(t); };
+const COLS = {
+  date: /^(日付|年月日|date|datetime|time|取引日)$/i,
+  open: /^(始値|open|オープン)$/i,
+  high: /^(高値|high)$/i,
+  low: /^(安値|low)$/i,
+  close: /^(終値|close|price|現在値)$/i,
+  vol: /^(出来高|volume|vol|売買高)/i,
+};
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+  if (!lines.length) throw new Error('ファイルが空です。');
+  const delim = (lines.slice(0, 5).join('').split('\t').length > lines.slice(0, 5).join('').split(',').length) ? '\t' : ',';
+  let idx = null; let start = 0;
+  for (let r = 0; r < Math.min(lines.length, 15); r++) {
+    const cells = splitLine(lines[r], delim).map(c => c.replace(/\s/g, ''));
+    const f = {}; cells.forEach((c, i) => { for (const k in COLS) if (f[k] == null && COLS[k].test(c)) f[k] = i; });
+    if (f.date != null && f.close != null) { idx = f; start = r + 1; break; }
+  }
+  if (!idx) {
+    const first = splitLine(lines[0], delim);
+    if (parseDate(first[0]) && first.length >= 5) idx = { date: 0, open: 1, high: 2, low: 3, close: 4, vol: 5 };
+    else throw new Error('日付と終値の列が見つかりません。見出し行に「日付」「終値」(またはDate, Close)があるか確認してください。');
+  }
+  const map = new Map();
+  for (let r = start; r < lines.length; r++) {
+    const c = splitLine(lines[r], delim);
+    const t = parseDate(c[idx.date]); if (!t) continue;
+    const cl = num(c[idx.close]); if (!isFinite(cl)) continue;
+    let o = idx.open != null ? num(c[idx.open]) : cl; let h = idx.high != null ? num(c[idx.high]) : cl; let l = idx.low != null ? num(c[idx.low]) : cl;
+    if (!isFinite(o)) o = cl; if (!isFinite(h)) h = Math.max(o, cl); if (!isFinite(l)) l = Math.min(o, cl);
+    let v = idx.vol != null ? num(c[idx.vol]) : 0; if (!isFinite(v)) v = 0;
+    map.set(t, [t, o, Math.max(h, o, cl), Math.min(l, o, cl), cl, v]);
+  }
+  const bars = [...map.values()].sort((a, b) => a[0] < b[0] ? -1 : 1);
+  if (bars.length < 2) throw new Error('有効な行が2行未満でした。日付や数値の形式を確認してください。');
+  return bars;
+}
+function nameFromFile(fn) {
+  const base = fn.replace(/\.[^.]+$/, '');
+  const m = base.match(/(\d{3}[0-9A-Z])(?:\.T)?/);
+  const code = m ? m[1] : '';
+  let name = base.replace(/\.T\b/, '').replace(code, '').replace(/^[\s_\-]+|[\s_\-]+$/g, '');
+  if (!name) name = code || base;
+  return { code, name };
+}
+
+/* ---------- timeframe ---------- */
+function resample(bars, tf) {
+  if (tf === 'D') return bars;
+  const out = []; let cur = null; let key = null;
+  for (const b of bars) {
+    const d = new Date(b[0] + 'T00:00:00Z');
+    let k;
+    if (tf === 'W') { const day = (d.getUTCDay() + 6) % 7; const mon = new Date(d); mon.setUTCDate(d.getUTCDate() - day); k = mon.toISOString().slice(0, 10); }
+    else k = b[0].slice(0, 7);
+    if (k !== key) { if (cur) out.push(cur); key = k; cur = [b[0], b[1], b[2], b[3], b[4], b[5]]; }
+    else { cur[2] = Math.max(cur[2], b[2]); cur[3] = Math.min(cur[3], b[3]); cur[4] = b[4]; cur[5] += b[5]; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function futureTimes(last, tf, n) {
+  const out = []; const d = new Date(last + 'T00:00:00Z');
+  while (out.length < n) {
+    if (tf === 'D') { d.setUTCDate(d.getUTCDate() + 1); if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue; }
+    else if (tf === 'W') d.setUTCDate(d.getUTCDate() + 7);
+    else { d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + 1); }
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+/* ---------- indicators ---------- */
+const sma = (a, n) => { const o = Array(a.length).fill(null); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i]; if (i >= n) s -= a[i - n]; if (i >= n - 1) o[i] = s / n; } return o; };
+const ema = (a, n) => { const o = Array(a.length).fill(null); const k = 2 / (n + 1); let prev = null; let s = 0, cnt = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; if (x == null) continue; if (prev == null) { s += x; cnt++; if (cnt === n) { prev = s / n; o[i] = prev; } } else { prev = x * k + prev * (1 - k); o[i] = prev; } } return o; };
+function hhll(h, l, n, i) { let H = -Infinity, L = Infinity; for (let j = i - n + 1; j <= i; j++) { if (h[j] > H) H = h[j]; if (l[j] < L) L = l[j]; } return [H, L]; }
+function rsi(c, n) { const o = Array(c.length).fill(null); let g = 0, l = 0; for (let i = 1; i < c.length; i++) { const d = c[i] - c[i - 1]; const up = Math.max(d, 0), dn = Math.max(-d, 0); if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } } return o; }
+function compute(bars) {
+  const N = bars.length; const o = bars.map(b => b[1]), h = bars.map(b => b[2]), l = bars.map(b => b[3]), c = bars.map(b => b[4]), v = bars.map(b => b[5]);
+  const R = { N };
+  R.ma1 = sma(c, P.ma1); R.ma2 = sma(c, P.ma2); R.ma3 = sma(c, P.ma3);
+  const mid = sma(c, P.bbN); R.bbU = Array(N).fill(null); R.bbL = Array(N).fill(null); R.bbM = mid;
+  for (let i = P.bbN - 1; i < N; i++) { let s = 0; for (let j = i - P.bbN + 1; j <= i; j++) s += (c[j] - mid[i]) ** 2; const sd = Math.sqrt(s / P.bbN); R.bbU[i] = mid[i] + P.bbK * sd; R.bbL[i] = mid[i] - P.bbK * sd; }
+  const shift = P.ichiK - 1; const M = N + shift;
+  R.shift = shift;
+  R.tenkan = Array(M).fill(null); R.kijun = Array(M).fill(null); R.spanA = Array(M).fill(null); R.spanB = Array(M).fill(null); R.chikou = Array(M).fill(null);
+  for (let i = 0; i < N; i++) {
+    if (i >= P.ichiT - 1) { const [H, L] = hhll(h, l, P.ichiT, i); R.tenkan[i] = (H + L) / 2; }
+    if (i >= P.ichiK - 1) { const [H, L] = hhll(h, l, P.ichiK, i); R.kijun[i] = (H + L) / 2; }
+    if (R.tenkan[i] != null && R.kijun[i] != null) R.spanA[i + shift] = (R.tenkan[i] + R.kijun[i]) / 2;
+    if (i >= P.ichiS - 1) { const [H, L] = hhll(h, l, P.ichiS, i); R.spanB[i + shift] = (H + L) / 2; }
+    if (i - shift >= 0) R.chikou[i - shift] = c[i];
+  }
+  R.vol = v; R.up = bars.map(b => b[4] >= b[1]);
+  R.rsi = rsi(c, P.rsi);
+  const ef = ema(c, P.macdF), es = ema(c, P.macdS); R.macd = c.map((_, i) => ef[i] != null && es[i] != null ? ef[i] - es[i] : null);
+  R.sig = ema(R.macd, P.macdSig); R.hist = R.macd.map((m, i) => m != null && R.sig[i] != null ? m - R.sig[i] : null);
+  R.roc = c.map((x, i) => i >= P.roc ? (x - c[i - P.roc]) / c[i - P.roc] * 100 : null);
+  const k = Array(N).fill(null); for (let i = P.stK - 1; i < N; i++) { const [H, L] = hhll(h, l, P.stK, i); k[i] = H === L ? 50 : (c[i] - L) / (H - L) * 100; }
+  R.stK = k; const kk = k.map(x => x); R.stD = smaNull(kk, P.stD); R.stSD = smaNull(R.stD, P.stSD);
+  return R;
+}
+function smaNull(a, n) { const o = Array(a.length).fill(null); for (let i = 0; i < a.length; i++) { let s = 0, ok = true; if (i < n - 1) continue; for (let j = i - n + 1; j <= i; j++) { if (a[j] == null) { ok = false; break; } s += a[j]; } if (ok) o[i] = s / n; } return o; }
+
+/* ---------- theme ---------- */
+function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function upC() { return jpColors ? tok('--up') : '#1f9d6b'; }
+function dnC() { return jpColors ? tok('--down') : '#e04848'; }
+
+/* ---------- state ---------- */
+let curId = null, curMeta = null, rawBars = null, tf = 'D', range = (window.innerWidth < 600 ? 60 : 125);
+let panes = []; let bars = null, R = null, times = null, allTimes = null;
+let syncing = false; let buildId = 0;
+
+function chartOpts(showTime) {
+  return {
+    autoSize: true,
+    layout: { background: { type: 'solid', color: 'transparent' }, textColor: tok('--muted'), fontFamily: 'IBM Plex Mono, ui-monospace, monospace', fontSize: 11, attributionLogo: false },
+    grid: { vertLines: { color: tok('--grid') }, horzLines: { color: tok('--grid') } },
+    rightPriceScale: { borderColor: tok('--line'), minimumWidth: 76, scaleMargins: { top: 0.12, bottom: 0.06 } },
+    timeScale: { visible: showTime, borderColor: tok('--line'), rightOffset: 3, timeVisible: false, minBarSpacing: 0.5 },
+    crosshair: { mode: 0, vertLine: { color: tok('--muted'), labelBackgroundColor: tok('--fg') }, horzLine: { color: tok('--muted'), labelBackgroundColor: tok('--fg') } },
+    handleScroll: { vertTouchDrag: false, mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true },
+    handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
+    localization: { locale: 'ja-JP', dateFormat: 'yyyy/MM/dd', priceFormatter: fmtPx },
+  };
+}
+function fmtPx(x) { if (x == null || !isFinite(x)) return '—'; const a = Math.abs(x); const d = a >= 1000 ? 0 : a >= 100 ? 1 : 2; return x.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function fmt(x, d = 2) { return x == null || !isFinite(x) ? '—' : x.toLocaleString('ja-JP', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function fmtVol(x) { if (x == null || !isFinite(x)) return '—'; if (x < 0) return ''; if (x >= 1e8) return (x / 1e8).toFixed(2) + '億'; if (x >= 1e4) return (x / 1e4).toFixed(1) + '万'; return String(x); }
+
+function lineData(arr) { return allTimes.map((t, i) => (arr[i] == null ? { time: t } : { time: t, value: arr[i] })); }
+
+function destroy() { panes.forEach(p => { try { p.chart.remove(); } catch (e) {} }); panes = []; $('charts').innerHTML = ''; }
+
+function build() {
+  if (!window.LightweightCharts) { $('charts').innerHTML = '<div class="loading">チャート描画ライブラリを読み込めませんでした。通信環境を確認して再読み込みしてください。</div>'; return; }
+  const keepRange = panes[0] ? panes[0].chart.timeScale().getVisibleLogicalRange() : null;
+  destroy(); buildId++;
+  bars = resample(rawBars, tf); R = compute(bars);
+  times = bars.map(b => b[0]);
+  allTimes = times.concat(futureTimes(times[times.length - 1], tf, R.shift));
+  const subs = IND.filter(x => x.where === 'sub' && ON[x.id]).map(x => x.id);
+  const LC = window.LightweightCharts;
+  const root = $('charts');
+  const mk = (cls, id, showTime) => {
+    const el = document.createElement('div'); el.className = 'pane ' + cls; el.dataset.id = id;
+    const cv = document.createElement('canvas'); cv.className = 'cv';
+    const ch = document.createElement('div'); ch.className = 'chart';
+    const lg = document.createElement('div'); lg.className = 'legend';
+    el.append(cv, ch, lg); root.appendChild(el);
+    const chart = LC.createChart(ch, chartOpts(showTime));
+    const p = { id, el, cv, lg, chart, series: [] };
+    panes.push(p); return p;
+  };
+  // main
+  const m = mk('main', 'main', subs.length === 0);
+  const candle = m.chart.addCandlestickSeries({ upColor: upC(), downColor: dnC(), borderUpColor: upC(), borderDownColor: dnC(), wickUpColor: upC(), wickDownColor: dnC(), priceLineVisible: true, lastValueVisible: true });
+  candle.setData(allTimes.map((t, i) => i < bars.length ? { time: t, open: bars[i][1], high: bars[i][2], low: bars[i][3], close: bars[i][4] } : { time: t }));
+  m.anchor = candle; m.series.push(candle);
+  const addLine = (p, arr, color, opts = {}) => { const s = p.chart.addLineSeries(Object.assign({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, opts)); s.setData(lineData(arr)); p.series.push(s); return s; };
+  if (ON.ma) { m.ma = [addLine(m, R.ma1, tok('--ma1')), addLine(m, R.ma2, tok('--ma2')), addLine(m, R.ma3, tok('--ma3'))]; }
+  if (ON.bb) { const c = tok('--bb'); addLine(m, R.bbU, c, { lineWidth: 1 }); addLine(m, R.bbM, c, { lineWidth: 1, lineStyle: 2 }); addLine(m, R.bbL, c, { lineWidth: 1 }); }
+  if (ON.ichi) {
+    addLine(m, R.tenkan, tok('--tenkan'), { lineWidth: 1.2 }); addLine(m, R.kijun, tok('--kijun'), { lineWidth: 1.2 });
+    m.spanA = addLine(m, R.spanA, tok('--spanA'), { lineWidth: 1 }); addLine(m, R.spanB, tok('--spanB'), { lineWidth: 1 });
+    addLine(m, R.chikou, tok('--chikou'), { lineWidth: 1, lineStyle: 0 });
+    m.cloud = true;
+  }
+  // subs
+  subs.forEach((id, k) => {
+    const last = k === subs.length - 1;
+    const p = mk('sub' + (last ? ' last' : ''), id, last);
+    p.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.18, bottom: 0.08 } });
+    if (id === 'vol') {
+      const s = p.chart.addHistogramSeries({ priceFormat: { type: 'custom', formatter: fmtVol, minMove: 1 }, priceLineVisible: false, lastValueVisible: false });
+      const uc = upC(), dc = dnC();
+      s.setData(allTimes.map((t, i) => i < bars.length ? { time: t, value: R.vol[i], color: (R.up[i] ? uc : dc) + '99' } : { time: t }));
+      p.series.push(s); p.anchor = s;
+      p.chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.2, bottom: 0 } });
+      p.chart.applyOptions({ localization: { locale: 'ja-JP', dateFormat: 'yyyy/MM/dd', priceFormatter: fmtVol } });
+    } else if (id === 'rsi') {
+      const s = addLine(p, R.rsi, tok('--ma3'), { lastValueVisible: true }); p.anchor = s;
+      s.createPriceLine({ price: 70, color: tok('--up'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.createPriceLine({ price: 30, color: tok('--down'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+    } else if (id === 'macd') {
+      const hs = p.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+      const uc = upC(), dc = dnC();
+      hs.setData(allTimes.map((t, i) => R.hist[i] == null ? { time: t } : { time: t, value: R.hist[i], color: (R.hist[i] >= 0 ? uc : dc) + '80' }));
+      p.series.push(hs); p.anchor = hs;
+      addLine(p, R.macd, tok('--kijun'), { lastValueVisible: true }); addLine(p, R.sig, tok('--ma1'), { lastValueVisible: true });
+      hs.createPriceLine({ price: 0, color: tok('--muted'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    } else if (id === 'roc') {
+      const s = addLine(p, R.roc, tok('--ma1'), { lastValueVisible: true }); p.anchor = s;
+      s.createPriceLine({ price: 0, color: tok('--muted'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    } else if (id === 'stoch') {
+      const s = addLine(p, R.stD, tok('--tenkan'), { lastValueVisible: true }); p.anchor = s;
+      addLine(p, R.stSD, tok('--kijun'), { lastValueVisible: true });
+      s.createPriceLine({ price: 80, color: tok('--up'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.createPriceLine({ price: 20, color: tok('--down'), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+      s.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+    }
+  });
+  // sync
+  panes.forEach(p => {
+    p.chart.timeScale().subscribeVisibleLogicalRangeChange(r => {
+      if (syncing || !r) return; syncing = true;
+      panes.forEach(q => { if (q !== p) q.chart.timeScale().setVisibleLogicalRange(r); });
+      syncing = false;
+    });
+    p.chart.subscribeCrosshairMove(param => {
+      if (syncing) return;
+      const idx = param && param.logical != null ? Math.round(param.logical) : null;
+      syncing = true;
+      panes.forEach(q => {
+        if (q === p) return;
+        if (idx == null || idx < 0 || idx >= allTimes.length) q.chart.clearCrosshairPosition();
+        else q.chart.setCrosshairPosition(anchorValue(q, idx), allTimes[idx], q.anchor);
+      });
+      syncing = false;
+      renderLegends(idx);
+    });
+  });
+  if (keepRange) setRange(keepRange); else applyRange();
+  renderLegends(null);
+  renderQuote();
+}
+function anchorValue(p, i) {
+  const k = Math.min(i, bars.length - 1);
+  switch (p.id) {
+    case 'main': return bars[k][4];
+    case 'vol': return R.vol[k];
+    case 'rsi': return R.rsi[k] ?? 50;
+    case 'macd': return R.hist[k] ?? 0;
+    case 'roc': return R.roc[k] ?? 0;
+    case 'stoch': return R.stD[k] ?? 50;
+  }
+  return 0;
+}
+function setRange(r) { syncing = true; panes.forEach(q => q.chart.timeScale().setVisibleLogicalRange(r)); syncing = false; }
+function applyRange() {
+  const n = bars.length;
+  let want = range === 0 ? n : (tf === 'D' ? range : tf === 'W' ? Math.ceil(range / 5) : Math.ceil(range / 21));
+  want = Math.max(20, Math.min(n, want));
+  const extra = ON.ichi ? R.shift : 3;
+  setRange({ from: n - want - 0.5, to: n - 1 + extra + 0.5 });
+  document.querySelectorAll('[data-rg]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.rg === range)));
+}
+
+/* ---------- legends ---------- */
+function span(k, v, color) { const s = document.createElement('span'); if (k) { const kk = document.createElement('span'); kk.className = 'k'; kk.textContent = k + ' '; s.appendChild(kk); } const vv = document.createElement('span'); vv.textContent = v; if (color) vv.style.color = color; s.appendChild(vv); return s; }
+function renderLegends(idx) {
+  if (!bars) return;
+  let i = idx == null ? bars.length - 1 : idx;
+  const future = i >= bars.length;
+  const b = bars[Math.min(i, bars.length - 1)];
+  panes.forEach(p => {
+    const lg = p.lg; lg.textContent = '';
+    if (p.id === 'main') {
+      const t = document.createElement('span'); t.className = 't'; t.textContent = (future ? allTimes[i] : b[0]).replace(/-/g, '/') + (tf === 'W' ? ' 週' : tf === 'M' ? ' 月' : ''); lg.appendChild(t);
+      if (!future) {
+        const prev = bars[Math.min(i, bars.length - 1) - 1]; const ch = prev ? b[4] - prev[4] : 0; const col = ch >= 0 ? upC() : dnC();
+        lg.append(span('始', fmtPx(b[1])), span('高', fmtPx(b[2])), span('安', fmtPx(b[3])), span('終', fmtPx(b[4]), col), span('', (ch >= 0 ? '+' : '') + fmtPx(ch) + (prev ? ` (${(ch / prev[4] * 100).toFixed(2)}%)` : ''), col));
+        if (ON.ma) lg.append(span('MA' + P.ma1, fmtPx(R.ma1[i]), tok('--ma1')), span('MA' + P.ma2, fmtPx(R.ma2[i]), tok('--ma2')), span('MA' + P.ma3, fmtPx(R.ma3[i]), tok('--ma3')));
+        if (ON.bb) lg.append(span('BB+' + P.bbK + 'σ', fmtPx(R.bbU[i]), tok('--bb')), span('-' + P.bbK + 'σ', fmtPx(R.bbL[i]), tok('--bb')));
+      }
+      if (ON.ichi) lg.append(span('転換', fmtPx(R.tenkan[i]), tok('--tenkan')), span('基準', fmtPx(R.kijun[i]), tok('--kijun')), span('先行A', fmtPx(R.spanA[i]), tok('--spanA')), span('先行B', fmtPx(R.spanB[i]), tok('--spanB')), span('遅行', fmtPx(R.chikou[i]), tok('--chikou')));
+      return;
+    }
+    if (future) { const t = document.createElement('span'); t.className = 't'; t.textContent = labelOf(p.id); lg.appendChild(t); return; }
+    const t = document.createElement('span'); t.className = 't'; t.textContent = labelOf(p.id); lg.appendChild(t);
+    if (p.id === 'vol') lg.append(span('', fmtVol(R.vol[i])));
+    if (p.id === 'rsi') lg.append(span('', fmt(R.rsi[i], 1), tok('--ma3')));
+    if (p.id === 'macd') lg.append(span('MACD', fmt(R.macd[i]), tok('--kijun')), span('シグナル', fmt(R.sig[i]), tok('--ma1')), span('ヒスト', fmt(R.hist[i])));
+    if (p.id === 'roc') lg.append(span('', fmt(R.roc[i]) + '%', tok('--ma1')));
+    if (p.id === 'stoch') lg.append(span('%D', fmt(R.stD[i], 1), tok('--tenkan')), span('Slow%D', fmt(R.stSD[i], 1), tok('--kijun')));
+  });
+}
+function labelOf(id) { return { vol: '出来高', rsi: `RSI(${P.rsi})`, macd: `MACD(${P.macdF},${P.macdS},${P.macdSig})`, roc: `ROC(${P.roc})`, stoch: `ストキャス(${P.stK},${P.stD},${P.stSD})` }[id]; }
+
+function renderQuote() {
+  const b = bars[bars.length - 1], prev = bars[bars.length - 2];
+  $('qName').textContent = curMeta.name; $('qCode').textContent = curMeta.code || '';
+  $('qPx').textContent = fmtPx(b[4]);
+  const ch = prev ? b[4] - prev[4] : 0; const pct = prev ? ch / prev[4] * 100 : 0;
+  const el = $('qChg'); el.textContent = `${ch >= 0 ? '+' : ''}${fmtPx(ch)} (${ch >= 0 ? '+' : ''}${pct.toFixed(2)}%)`;
+  el.style.color = ch >= 0 ? upC() : dnC();
+  $('qAsof').textContent = rawBars[rawBars.length - 1][0].replace(/-/g, '/') + ' 時点・' + rawBars.length.toLocaleString('ja-JP') + '日分';
+  const pill = $('qPill'); pill.hidden = false;
+  if (curMeta.demo) { pill.className = 'pill demo'; pill.textContent = '架空データ'; } else if (curMeta.auto) { pill.className = 'pill'; pill.textContent = '自動更新 ' + (curMeta.updated || autoUpdated); } else { pill.className = 'pill'; pill.textContent = 'CSV読込'; }
+}
+
+/* ---------- Ichimoku cloud on canvas ---------- */
+let sig = '';
+function cloudLoop() {
+  requestAnimationFrame(cloudLoop);
+  const m = panes[0]; if (!m) return;
+  const cv = m.cv; const ts = m.chart.timeScale();
+  if (!m.cloud || !m.spanA) { if (sig !== 'off') { const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height); sig = 'off'; } return; }
+  const r = ts.getVisibleLogicalRange(); if (!r) return;
+  const W = m.el.clientWidth, H = m.el.clientHeight;
+  const refP = bars[bars.length - 1][4];
+  const s = [buildId, r.from.toFixed(3), r.to.toFixed(3), W, H, m.spanA.priceToCoordinate(refP), m.spanA.priceToCoordinate(refP * 1.1), m.chart.paneSize().width].join('|');
+  if (s === sig) return; sig = s;
+  const dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.chart.paneSize().width, H); ctx.clip();
+  const A = R.spanA, B = R.spanB; const up = tok('--cloudUp'), dn = tok('--cloudDn');
+  const i0 = Math.max(0, Math.floor(r.from) - 1), i1 = Math.min(allTimes.length - 2, Math.ceil(r.to) + 1);
+  const X = (i) => ts.logicalToCoordinate(i), Y = (v) => m.spanA.priceToCoordinate(v);
+  let drawn = 0;
+  for (let i = i0; i <= i1; i++) {
+    if (A[i] == null || B[i] == null || A[i + 1] == null || B[i + 1] == null) continue;
+    const x0 = X(i), x1 = X(i + 1); if (x0 == null || x1 == null) continue;
+    const a0 = Y(A[i]), b0 = Y(B[i]), a1 = Y(A[i + 1]), b1 = Y(B[i + 1]); if ([a0, b0, a1, b1].some(v => v == null)) continue;
+    const d0 = A[i] - B[i], d1 = A[i + 1] - B[i + 1];
+    if (d0 * d1 < 0) {
+      const t = d0 / (d0 - d1); const xm = x0 + (x1 - x0) * t; const ym = a0 + (a1 - a0) * t;
+      poly(ctx, [[x0, a0], [xm, ym], [x0, b0]], d0 >= 0 ? up : dn);
+      poly(ctx, [[xm, ym], [x1, a1], [x1, b1]], d1 >= 0 ? up : dn);
+    } else poly(ctx, [[x0, a0], [x1, a1], [x1, b1], [x0, b0]], (d0 + d1) >= 0 ? up : dn);
+    drawn++;
+  }
+  ctx.restore();
+  if (!drawn) sig = '';
+}
+function poly(ctx, pts, color) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); }
+
+/* ---------- UI ---------- */
+let warned = false;
+function persist() { saved.on = ON; saved.params = P; saved.jpColors = jpColors; saved.last = curId; if (!store.set(saved) && !warned && Object.keys(saved.mine).length) { warned = true; toast('このブラウザでは保存できませんでした(プライベートモードなど)。表示は続けられます。', true); } }
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); }
+
+function renderChips() {
+  const box = $('chips'); box.textContent = '';
+  IND.forEach(x => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.setAttribute('aria-pressed', String(!!ON[x.id]));
+    const sw = document.createElement('span'); sw.className = 'sw'; sw.style.background = `var(${x.sw})`;
+    b.append(sw, document.createTextNode(x.label));
+    b.addEventListener('click', () => { ON[x.id] = !ON[x.id]; b.setAttribute('aria-pressed', String(ON[x.id])); persist(); build(); });
+    box.appendChild(b);
+  });
+}
+function renderParams() {
+  const box = $('params'); box.textContent = '';
+  Object.keys(DEFAULT_PARAMS).forEach(k => {
+    const lab = document.createElement('label'); lab.textContent = PARAM_LABELS[k];
+    const inp = document.createElement('input'); inp.type = 'number'; inp.id = 'p_' + k; inp.value = P[k]; inp.min = k === 'bbK' ? '0.5' : '1'; inp.step = k === 'bbK' ? '0.5' : '1'; inp.max = '300';
+    inp.addEventListener('change', () => { const v = Number(inp.value); if (!isFinite(v) || v <= 0) { inp.value = P[k]; return; } P[k] = k === 'bbK' ? v : Math.round(v); persist(); build(); });
+    lab.appendChild(inp); box.appendChild(lab);
+  });
+}
+function renderSymbols() {
+  const sel = $('symSel'); sel.textContent = '';
+  const g1 = document.createElement('optgroup'); g1.label = '読み込んだ銘柄';
+  Object.entries(saved.mine).forEach(([id, m]) => { const o = document.createElement('option'); o.value = id; o.textContent = (m.code ? m.code + ' ' : '') + m.name; g1.appendChild(o); });
+  if (g1.children.length) sel.appendChild(g1);
+  const g0 = document.createElement('optgroup'); g0.label = '毎日自動更新';
+  Object.entries(AUTO).forEach(([id, m]) => { const o = document.createElement('option'); o.value = id; o.textContent = m.code + ' ' + m.name; g0.appendChild(o); });
+  if (g0.children.length) sel.insertBefore(g0, sel.firstChild);
+  const g2 = document.createElement('optgroup'); g2.label = 'デモ(架空データ)';
+  Object.entries(DEMOS).forEach(([id, m]) => { const o = document.createElement('option'); o.value = id; o.textContent = m.name; g2.appendChild(o); });
+  sel.appendChild(g2);
+  sel.value = curId;
+  const list = $('myList'); list.textContent = '';
+  const mine = Object.entries(saved.mine);
+  if (!mine.length) { const d = document.createElement('div'); d.className = 'note'; d.textContent = 'まだありません。「CSVを読み込む」から追加してください。'; list.appendChild(d); }
+  mine.forEach(([id, m]) => {
+    const row = document.createElement('div'); row.className = 'row';
+    const s = document.createElement('span'); s.textContent = `${m.code ? m.code + ' ' : ''}${m.name}・${m.bars.length.toLocaleString('ja-JP')}日分(〜${m.bars[m.bars.length - 1][0].replace(/-/g, '/')})`;
+    const del = document.createElement('button'); del.type = 'button'; del.textContent = '削除';
+    del.addEventListener('click', () => {
+      if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.textContent = 'もう一度押すと削除'; setTimeout(() => { del.dataset.confirm = ''; del.textContent = '削除'; }, 3000); return; }
+      delete saved.mine[id]; persist(); if (curId === id) select('demo:a'); else renderSymbols(); toast(`${m.name} を削除しました。`);
+    });
+    row.append(s, del); list.appendChild(row);
+  });
+}
+async function select(id) {
+  if (AUTO[id]) {
+    const m = AUTO[id];
+    if (!m.bars) {
+      toast(m.name + ' のデータを読み込んでいます…');
+      try { const r = await fetch('data/' + encodeURIComponent(m.code) + '.json', { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); const d = await r.json(); m.bars = d.bars; m.updated = d.updated; toast(''); }
+      catch (e) { toast(m.name + ' のデータを読み込めませんでした。時間をおいて再読み込みしてください。', true); return; }
+    }
+    curMeta = m; rawBars = m.bars;
+  } else if (saved.mine[id]) { curMeta = saved.mine[id]; rawBars = curMeta.bars; }
+  else { if (!DEMOS[id]) id = 'demo:a'; curMeta = DEMOS[id]; rawBars = curMeta.bars || (curMeta.bars = curMeta.gen()); }
+  curId = id; saved.last = id; persist(); renderSymbols();
+  const keep = panes; panes = []; keep.forEach(p => { try { p.chart.remove(); } catch (e) {} });
+  build();
+}
+
+$('symSel').addEventListener('change', e => select(e.target.value));
+$('uploadBtn').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  let lastId = null; const msgs = [];
+  for (const f of files) {
+    try {
+      const txt = decodeBytes(await f.arrayBuffer());
+      const b = parseCSV(txt); const { code, name } = nameFromFile(f.name);
+      const id = 'csv:' + (code || name);
+      saved.mine[id] = { name, code, bars: b }; lastId = id;
+      msgs.push(`${name}: ${b.length.toLocaleString('ja-JP')}日分を読み込みました`);
+    } catch (err) { msgs.push(`${f.name}: ${err.message}`); toast(msgs.join(' / '), true); }
+  }
+  if (lastId) { persist(); select(lastId); toast(msgs.join(' / ')); }
+});
+document.querySelectorAll('[data-tf]').forEach(b => b.addEventListener('click', () => {
+  tf = b.dataset.tf; document.querySelectorAll('[data-tf]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  panes.forEach(p => { try { p.chart.remove(); } catch (e) {} }); panes = []; build();
+}));
+document.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', () => { range = +b.dataset.rg; applyRange(); }));
+$('resetParams').addEventListener('click', () => { P = Object.assign({}, DEFAULT_PARAMS); renderParams(); persist(); build(); });
+function colorLabel() { $('colorMode').textContent = 'ローソク足の色: ' + (jpColors ? '日本式(陽線赤・陰線青)' : '欧米式(陽線緑・陰線赤)'); }
+$('colorMode').addEventListener('click', () => { jpColors = !jpColors; colorLabel(); persist(); build(); });
+
+// re-theme on host theme change
+const rebuild = () => { sig = ''; if (bars) build(); };
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rebuild); } catch (e) {}
+new MutationObserver(rebuild).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+renderChips(); renderParams(); colorLabel();
+(async () => {
+  try {
+    const r = await fetch('data/index.json', { cache: 'no-cache' });
+    if (r.ok) { const d = await r.json(); autoUpdated = d.updated || ''; (d.symbols || []).forEach(x => { AUTO['auto:' + x.code] = { code: x.code, name: x.name, auto: true }; }); }
+  } catch (e) {}
+  const ok = (id) => id && (AUTO[id] || saved.mine[id] || DEMOS[id]);
+  const first = ok(saved.last) ? saved.last : (Object.keys(AUTO)[0] || Object.keys(saved.mine)[0] || 'demo:a');
+  select(first);
+})();
+requestAnimationFrame(cloudLoop);
+})();
+</script>
+
+</body>
+</html>
