@@ -108,6 +108,31 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; 
 .mylist .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
 .mylist .row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .credit { color: var(--muted); font-size: 12px; }
+.drawbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.drawbar .seg button { font-size: 13px; padding: 5px 10px; }
+.swatches { display: inline-flex; gap: 6px; align-items: center; }
+.swatch { width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.pane.main.drawing .chart { cursor: crosshair; }
+.rr { padding-bottom: 14px; display: flex; flex-direction: column; gap: 12px; }
+.rr-table { width: 100%; max-width: 820px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.rr-wrap { overflow-x: auto; }
+.rr-table th, .rr-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.rr-table th { font-size: 12px; color: var(--muted); font-weight: 500; }
+.rr-table td.n { font-family: var(--f-num); text-align: right; }
+.rr-table input { width: 110px; font-family: var(--f-num); text-align: right; }
+.rr-table .lab { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.rr-table .dot { width: 10px; height: 10px; border-radius: 2px; }
+.rr-table .pick { font-size: 12px; padding: 4px 8px; min-height: 30px; }
+.rr-table .pick[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.rr-sum { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; }
+.rr-sum .big { font-family: var(--f-num); font-size: 24px; font-weight: 500; }
+.rr-sum .k { color: var(--muted); font-size: 12px; margin-right: 6px; }
+.rr-sum .v { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.rr-inputs { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.rr-inputs label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.rr-inputs input { width: 140px; font-family: var(--f-num); text-align: right; }
+.good { color: #1f9d6b; } .bad { color: #e0453a; }
 .credit a { color: var(--accent); }
 .loading { padding: 40px 16px; text-align: center; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -143,9 +168,56 @@ pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; 
   </div>
 
   <div class="chips" id="chips" aria-label="インジケーター"></div>
+  <div class="drawbar" aria-label="描画ツール">
+    <div class="seg" role="group" aria-label="ツール">
+      <button type="button" data-tool="none" aria-pressed="true">カーソル</button>
+      <button type="button" data-tool="hline" aria-pressed="false">水平線</button>
+      <button type="button" data-tool="trend" aria-pressed="false">トレンドライン</button>
+      <button type="button" data-tool="erase" aria-pressed="false">消しゴム</button>
+    </div>
+    <div class="swatches" id="swatches" role="group" aria-label="線の色"></div>
+    <button type="button" id="clearDraw">線をすべて消す</button>
+  </div>
   <div class="toast" id="toast" role="status"></div>
 
   <div class="charts" id="charts"><div class="loading">チャートを準備しています…</div></div>
+
+  <details class="panel" id="rrPanel" open>
+    <summary>リスクリワード</summary>
+    <div class="rr">
+      <div class="rr-wrap">
+      <table class="rr-table">
+        <thead><tr><th>項目</th><th>価格(円)</th><th></th><th style="text-align:right">建値との差</th><th style="text-align:right">率</th><th style="text-align:right">金額(株数分)</th></tr></thead>
+        <tbody>
+          <tr><td><span class="lab"><span class="dot" style="background:var(--fg)"></span>エントリー</span></td><td><input type="number" id="rrE" inputmode="decimal" step="any" aria-label="エントリー価格"></td><td><button type="button" class="pick" data-pick="e" aria-pressed="false">チャートで指定</button></td><td class="n">—</td><td class="n">—</td><td class="n" id="rrEamt">—</td></tr>
+          <tr><td><span class="lab"><span class="dot" style="background:#e0453a"></span>損切り</span></td><td><input type="number" id="rrS" inputmode="decimal" step="any" aria-label="損切り価格"></td><td><button type="button" class="pick" data-pick="s" aria-pressed="false">チャートで指定</button></td><td class="n" id="rrSd">—</td><td class="n" id="rrSp">—</td><td class="n" id="rrSamt">—</td></tr>
+          <tr><td><span class="lab"><span class="dot" style="background:#1f9d6b"></span>利確</span></td><td><input type="number" id="rrT" inputmode="decimal" step="any" aria-label="利確価格"></td><td><button type="button" class="pick" data-pick="t" aria-pressed="false">チャートで指定</button></td><td class="n" id="rrTd">—</td><td class="n" id="rrTp">—</td><td class="n" id="rrTamt">—</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <div class="rr-sum">
+        <span><span class="k">リスクリワード比</span><span class="big" id="rrRatio">—</span></span>
+        <span><span class="k">方向</span><span class="v" id="rrDir">—</span></span>
+        <span><span class="k">損益分岐の勝率</span><span class="v" id="rrWin">—</span></span>
+      </div>
+      <div class="rr-inputs">
+        <label>株数<input type="number" id="rrQ" min="0" step="100" inputmode="numeric" value="100"></label>
+        <label>許容損失額(円)<input type="number" id="rrRisk" min="0" step="1000" inputmode="numeric" placeholder="例: 30000"></label>
+        <span class="v" id="rrSuggest" style="color:var(--muted);font-size:13px"></span>
+      </div>
+      <div class="bar">
+        <button type="button" id="rrNow">エントリーを現在値に</button>
+        <span style="color:var(--muted);font-size:12px">利確を損切り幅の</span>
+        <div class="seg" role="group" aria-label="利確の倍率">
+          <button type="button" data-rrx="1">1倍</button>
+          <button type="button" data-rrx="2">2倍</button>
+          <button type="button" data-rrx="3">3倍</button>
+        </div>
+        <button type="button" id="rrClear">クリア</button>
+      </div>
+      <div class="note" style="padding-bottom:0">エントリー・損切り・利確を入れるとチャートに線と色の帯が出ます。「チャートで指定」を押してからチャートをタップ(クリック)すると、その価格が入ります。設定と描いた線は銘柄ごとにこのブラウザに保存されます。</div>
+    </div>
+  </details>
 
   <details class="panel" id="paramPanel">
     <summary>パラメータ設定</summary>
@@ -428,7 +500,7 @@ function build() {
   const m = mk('main', 'main', subs.length === 0);
   const candle = m.chart.addCandlestickSeries({ upColor: upC(), downColor: dnC(), borderUpColor: upC(), borderDownColor: dnC(), wickUpColor: upC(), wickDownColor: dnC(), priceLineVisible: true, lastValueVisible: true });
   candle.setData(allTimes.map((t, i) => i < bars.length ? { time: t, open: bars[i][1], high: bars[i][2], low: bars[i][3], close: bars[i][4] } : { time: t }));
-  m.anchor = candle; m.series.push(candle);
+  m.anchor = candle; m.candle = candle; m.series.push(candle);
   const addLine = (p, arr, color, opts = {}) => { const s = p.chart.addLineSeries(Object.assign({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }, opts)); s.setData(lineData(arr)); p.series.push(s); return s; };
   if (ON.ma) { m.ma = [addLine(m, R.ma1, tok('--ma1')), addLine(m, R.ma2, tok('--ma2')), addLine(m, R.ma3, tok('--ma3'))]; }
   if (ON.bb) { const c = tok('--bb'); addLine(m, R.bbU, c, { lineWidth: 1 }); addLine(m, R.bbM, c, { lineWidth: 1, lineStyle: 2 }); addLine(m, R.bbL, c, { lineWidth: 1 }); }
@@ -496,6 +568,7 @@ function build() {
   if (keepRange) setRange(keepRange); else applyRange();
   renderLegends(null);
   renderQuote();
+  setupDrawing(m); renderDrawings(); renderRR();
 }
 function anchorValue(p, i) {
   const k = Math.min(i, bars.length - 1);
@@ -562,42 +635,211 @@ function renderQuote() {
   if (curMeta.demo) { pill.className = 'pill demo'; pill.textContent = '架空データ'; } else if (curMeta.auto) { pill.className = 'pill'; pill.textContent = '自動更新 ' + (curMeta.updated || autoUpdated); } else { pill.className = 'pill'; pill.textContent = 'CSV読込'; }
 }
 
-/* ---------- Ichimoku cloud on canvas ---------- */
+/* ---------- background canvas: Ichimoku cloud + risk/reward zones ---------- */
 let sig = '';
 function cloudLoop() {
   requestAnimationFrame(cloudLoop);
-  const m = panes[0]; if (!m) return;
+  const m = panes[0]; if (!m || !m.candle) return;
   const cv = m.cv; const ts = m.chart.timeScale();
-  if (!m.cloud || !m.spanA) { if (sig !== 'off') { const ctx = cv.getContext('2d'); ctx.clearRect(0, 0, cv.width, cv.height); sig = 'off'; } return; }
   const r = ts.getVisibleLogicalRange(); if (!r) return;
   const W = m.el.clientWidth, H = m.el.clientHeight;
   const refP = bars[bars.length - 1][4];
-  const s = [buildId, r.from.toFixed(3), r.to.toFixed(3), W, H, m.spanA.priceToCoordinate(refP), m.spanA.priceToCoordinate(refP * 1.1), m.chart.paneSize().width].join('|');
+  const rr = curRR();
+  const s = [buildId, !!(m.cloud && m.spanA), rr.e, rr.s, rr.t, r.from.toFixed(3), r.to.toFixed(3), W, H, m.candle.priceToCoordinate(refP), m.candle.priceToCoordinate(refP * 1.1), m.chart.paneSize().width].join('|');
   if (s === sig) return; sig = s;
   const dpr = window.devicePixelRatio || 1;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
   const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, m.chart.paneSize().width, H); ctx.clip();
-  const A = R.spanA, B = R.spanB; const up = tok('--cloudUp'), dn = tok('--cloudDn');
-  const i0 = Math.max(0, Math.floor(r.from) - 1), i1 = Math.min(allTimes.length - 2, Math.ceil(r.to) + 1);
-  const X = (i) => ts.logicalToCoordinate(i), Y = (v) => m.spanA.priceToCoordinate(v);
-  let drawn = 0;
-  for (let i = i0; i <= i1; i++) {
-    if (A[i] == null || B[i] == null || A[i + 1] == null || B[i + 1] == null) continue;
-    const x0 = X(i), x1 = X(i + 1); if (x0 == null || x1 == null) continue;
-    const a0 = Y(A[i]), b0 = Y(B[i]), a1 = Y(A[i + 1]), b1 = Y(B[i + 1]); if ([a0, b0, a1, b1].some(v => v == null)) continue;
-    const d0 = A[i] - B[i], d1 = A[i + 1] - B[i + 1];
-    if (d0 * d1 < 0) {
-      const t = d0 / (d0 - d1); const xm = x0 + (x1 - x0) * t; const ym = a0 + (a1 - a0) * t;
-      poly(ctx, [[x0, a0], [xm, ym], [x0, b0]], d0 >= 0 ? up : dn);
-      poly(ctx, [[xm, ym], [x1, a1], [x1, b1]], d1 >= 0 ? up : dn);
-    } else poly(ctx, [[x0, a0], [x1, a1], [x1, b1], [x0, b0]], (d0 + d1) >= 0 ? up : dn);
-    drawn++;
+  const PW = m.chart.paneSize().width;
+  if (!PW) { sig = ''; return; }
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, PW, H); ctx.clip();
+  const X = (i) => ts.logicalToCoordinate(i), Y = (v) => m.candle.priceToCoordinate(v);
+  // risk/reward zones: from the last real bar to the right edge
+  if (isFinite(rr.e) && (isFinite(rr.s) || isFinite(rr.t))) {
+    const x0 = Math.max(0, X(bars.length - 1) ?? 0);
+    const ye = Y(rr.e);
+    if (ye != null && x0 < PW) {
+      if (isFinite(rr.s)) { const ys = Y(rr.s); if (ys != null) { ctx.fillStyle = 'rgba(224,69,58,0.16)'; ctx.fillRect(x0, Math.min(ye, ys), PW - x0, Math.abs(ys - ye)); } }
+      if (isFinite(rr.t)) { const yt = Y(rr.t); if (yt != null) { ctx.fillStyle = 'rgba(31,157,107,0.16)'; ctx.fillRect(x0, Math.min(ye, yt), PW - x0, Math.abs(yt - ye)); } }
+    }
+  }
+  if (m.cloud && m.spanA) {
+    const A = R.spanA, B = R.spanB; const up = tok('--cloudUp'), dn = tok('--cloudDn');
+    const i0 = Math.max(0, Math.floor(r.from) - 1), i1 = Math.min(allTimes.length - 2, Math.ceil(r.to) + 1);
+    let drawn = 0;
+    for (let i = i0; i <= i1; i++) {
+      if (A[i] == null || B[i] == null || A[i + 1] == null || B[i + 1] == null) continue;
+      const x0 = X(i), x1 = X(i + 1); if (x0 == null || x1 == null) continue;
+      const a0 = Y(A[i]), b0 = Y(B[i]), a1 = Y(A[i + 1]), b1 = Y(B[i + 1]); if ([a0, b0, a1, b1].some(v => v == null)) continue;
+      const d0 = A[i] - B[i], d1 = A[i + 1] - B[i + 1];
+      if (d0 * d1 < 0) {
+        const t = d0 / (d0 - d1); const xm = x0 + (x1 - x0) * t; const ym = a0 + (a1 - a0) * t;
+        poly(ctx, [[x0, a0], [xm, ym], [x0, b0]], d0 >= 0 ? up : dn);
+        poly(ctx, [[xm, ym], [x1, a1], [x1, b1]], d1 >= 0 ? up : dn);
+      } else poly(ctx, [[x0, a0], [x1, a1], [x1, b1], [x0, b0]], (d0 + d1) >= 0 ? up : dn);
+      drawn++;
+    }
+    if (!drawn) sig = '';
   }
   ctx.restore();
-  if (!drawn) sig = '';
 }
 function poly(ctx, pts, color) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k][0], pts[k][1]); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); }
+
+/* ---------- drawings ---------- */
+const COLORS = ['#e5484d', '#f08c00', '#d4a800', '#2f9e44', '#1c7ed6', '#9c36b5', '#868e96'];
+let tool = 'none', penColor = saved.penColor || COLORS[4], pending = null, preview = null, pickTarget = null;
+saved.draw = saved.draw || {}; saved.rr = saved.rr || {};
+const drawsOf = () => (saved.draw[curId] = saved.draw[curId] || []);
+function idxAt(date) { // last bar time <= date (snaps stored dates onto the current timeframe)
+  let lo = 0, hi = allTimes.length - 1, ans = 0;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (allTimes[mid] <= date) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+  return ans;
+}
+function roundPx(p) { return p >= 1000 ? Math.round(p) : Math.round(p * 10) / 10; }
+function clickInfo(param) {
+  const m = panes[0]; if (!m || !param || !param.point) return null;
+  const logical = param.logical != null ? param.logical : m.chart.timeScale().coordinateToLogical(param.point.x);
+  if (logical == null || param.point.x > m.chart.paneSize().width) return null;
+  const price = m.candle.coordinateToPrice(param.point.y); if (price == null) return null;
+  const i = Math.max(0, Math.min(allTimes.length - 1, Math.round(logical)));
+  return { i, date: allTimes[i], price: roundPx(price), x: param.point.x, y: param.point.y };
+}
+// Native tap detection: the chart library merges two quick clicks into a double-click, which would drop the second point of a trend line.
+function onTap(el, fn) {
+  let down = null;
+  el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  el.addEventListener('pointerup', e => {
+    if (!down) return; const d = down; down = null;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || Date.now() - d.t > 700) return;
+    const r = el.getBoundingClientRect(); fn({ point: { x: e.clientX - r.left, y: e.clientY - r.top } });
+  }, true);
+  el.addEventListener('pointercancel', () => { down = null; }, true);
+}
+function setTool(t) {
+  tool = t; if (t !== 'trend') clearPending();
+  if (t !== 'pick') { pickTarget = null; document.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  const m = panes[0]; if (m) m.el.classList.toggle('drawing', t !== 'none');
+  const msg = { hline: '水平線: チャートをタップした価格に線を引きます。', trend: 'トレンドライン: 始点と終点を順にタップしてください。', erase: '消しゴム: 消したい線をタップしてください。' }[t];
+  toast(msg || '');
+}
+function clearPending() { pending = null; if (preview && panes[0]) { try { panes[0].chart.removeSeries(preview); } catch (e) {} } preview = null; }
+function setupDrawing(m) {
+  preview = null; pending = null;
+  m.el.classList.toggle('drawing', tool !== 'none');
+  onTap(m.el.querySelector('.chart'), param => {
+    if (tool === 'none') return;
+    const c = clickInfo(param); if (!c) return;
+    if (tool === 'pick' && pickTarget) { const el = $('rr' + pickTarget.toUpperCase()); el.value = c.price; const done = pickTarget; setTool('none'); rrChanged(); toast({ e: 'エントリー', s: '損切り', t: '利確' }[done] + 'を ' + fmtPx(c.price) + ' 円にしました。'); return; }
+    if (tool === 'hline') { drawsOf().push({ k: 'h', p: c.price, c: penColor }); persist(); renderDrawings(); setTool('none'); toast('水平線を ' + fmtPx(c.price) + ' 円に引きました。'); return; }
+    if (tool === 'trend') {
+      if (!pending) {
+        pending = { date: c.date, price: c.price };
+        preview = m.chart.addLineSeries({ color: penColor, lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
+        preview.setData([{ time: c.date, value: c.price }]);
+        toast('終点をタップしてください。');
+      } else {
+        if (c.date === pending.date) { toast('始点と違う日をタップしてください。'); return; }
+        const a = [pending.date, pending.price], b = [c.date, c.price];
+        drawsOf().push({ k: 'l', a: a[0] < b[0] ? a : b, b: a[0] < b[0] ? b : a, c: penColor });
+        clearPending(); persist(); renderDrawings(); setTool('none'); toast('トレンドラインを引きました。');
+      }
+      return;
+    }
+    if (tool === 'erase') { eraseNear(c); }
+  });
+  m.chart.subscribeCrosshairMove(param => {
+    if (!pending || !preview) return; const c = clickInfo(param); if (!c || c.date === pending.date) return;
+    const key = c.date + '|' + c.price; if (pending.last === key) return; pending.last = key;
+    const a = { time: pending.date, value: pending.price }, b = { time: c.date, value: c.price };
+    setTimeout(() => { if (!preview) return; try { preview.setData(a.time < b.time ? [a, b] : [b, a]); } catch (e) {} }, 0);
+  });
+}
+function eraseNear(c) {
+  const m = panes[0]; const ts = m.chart.timeScale(); const list = drawsOf();
+  let best = -1, bestD = 14;
+  list.forEach((d, k) => {
+    let dist = Infinity;
+    if (d.k === 'h') { const y = m.candle.priceToCoordinate(d.p); if (y != null) dist = Math.abs(y - c.y); }
+    else {
+      const x1 = ts.logicalToCoordinate(idxAt(d.a[0])), y1 = m.candle.priceToCoordinate(d.a[1]);
+      const x2 = ts.logicalToCoordinate(idxAt(d.b[0])), y2 = m.candle.priceToCoordinate(d.b[1]);
+      if ([x1, y1, x2, y2].every(v => v != null)) {
+        const dx = x2 - x1, dy = y2 - y1; const L = dx * dx + dy * dy;
+        let t = L ? ((c.x - x1) * dx + (c.y - y1) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+        dist = Math.hypot(c.x - (x1 + t * dx), c.y - (y1 + t * dy));
+      }
+    }
+    if (dist < bestD) { bestD = dist; best = k; }
+  });
+  if (best < 0) { toast('近くに線が見つかりませんでした。線の上をタップしてください。'); return; }
+  list.splice(best, 1); persist(); renderDrawings(); toast('線を1本消しました。');
+}
+function renderDrawings() {
+  const m = panes[0]; if (!m || !m.candle) return;
+  (m.dLines || []).forEach(pl => { try { m.candle.removePriceLine(pl); } catch (e) {} });
+  (m.dSeries || []).forEach(sr => { try { m.chart.removeSeries(sr); } catch (e) {} });
+  m.dLines = []; m.dSeries = [];
+  drawsOf().forEach(d => {
+    if (d.k === 'h') m.dLines.push(m.candle.createPriceLine({ price: d.p, color: d.c, lineWidth: 2, lineStyle: 0, axisLabelVisible: true, title: '' }));
+    else {
+      const ia = idxAt(d.a[0]), ib = idxAt(d.b[0]); if (ia === ib) return;
+      const sr = m.chart.addLineSeries({ color: d.c, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, autoscaleInfoProvider: () => null });
+      sr.setData([{ time: allTimes[ia], value: d.a[1] }, { time: allTimes[ib], value: d.b[1] }]);
+      m.dSeries.push(sr);
+    }
+  });
+  renderRRLines();
+}
+
+/* ---------- risk / reward ---------- */
+function curRR() { const r = saved.rr[curId] || {}; return { e: num(r.e), s: num(r.s), t: num(r.t), q: num(r.q), risk: num(r.risk) }; }
+function rrChanged() {
+  saved.rr[curId] = { e: $('rrE').value, s: $('rrS').value, t: $('rrT').value, q: $('rrQ').value, risk: $('rrRisk').value };
+  persist(); renderRRTable(); renderRRLines(); sig = '';
+}
+function renderRR() {
+  const r = saved.rr[curId] || {};
+  $('rrE').value = r.e ?? ''; $('rrS').value = r.s ?? ''; $('rrT').value = r.t ?? ''; $('rrQ').value = r.q ?? '100'; $('rrRisk').value = r.risk ?? '';
+  renderRRTable(); renderRRLines(); sig = '';
+}
+function yen(x) { return isFinite(x) ? Math.round(x).toLocaleString('ja-JP') + ' 円' : '—'; }
+function sgn(x, f) { return isFinite(x) ? (x > 0 ? '+' : '') + f(x) : '—'; }
+function renderRRTable() {
+  const { e, s, t, q, risk } = curRR(); const Q = isFinite(q) ? q : 0;
+  const set = (id, txt, cls) => { const el = $(id); el.textContent = txt; el.className = 'n' + (cls ? ' ' + cls : ''); };
+  set('rrEamt', isFinite(e) && Q ? yen(e * Q) : '—');
+  const long = isFinite(e) && isFinite(s) ? s < e : (isFinite(e) && isFinite(t) ? t > e : true);
+  const dir = long ? 1 : -1;
+  const fd = (x) => x.toLocaleString('ja-JP', { maximumFractionDigits: Math.abs(e) >= 1000 ? 0 : 1 });
+  if (isFinite(e) && isFinite(s)) { const d = (s - e); set('rrSd', sgn(d, fd), 'bad'); set('rrSp', sgn(d / e * 100, x => x.toFixed(2) + '%'), 'bad'); set('rrSamt', Q ? '-' + yen(Math.abs(d) * Q) : '—', 'bad'); }
+  else { set('rrSd', '—'); set('rrSp', '—'); set('rrSamt', '—'); }
+  if (isFinite(e) && isFinite(t)) { const d = (t - e); set('rrTd', sgn(d, fd), 'good'); set('rrTp', sgn(d / e * 100, x => x.toFixed(2) + '%'), 'good'); set('rrTamt', Q ? '+' + yen(Math.abs(d) * Q) : '—', 'good'); }
+  else { set('rrTd', '—'); set('rrTp', '—'); set('rrTamt', '—'); }
+  let ratio = '—', win = '—', warn = '';
+  if (isFinite(e) && isFinite(s) && isFinite(t) && s !== e) {
+    const riskP = (e - s) * dir, rew = (t - e) * dir;
+    if (riskP <= 0 || rew <= 0) warn = '損切りと利確がエントリーの同じ側にあります';
+    else { const x = rew / riskP; ratio = '1 : ' + x.toFixed(2); win = (100 / (1 + x)).toFixed(1) + '%'; }
+  }
+  $('rrRatio').textContent = warn ? '—' : ratio;
+  $('rrDir').textContent = warn || (isFinite(e) && (isFinite(s) || isFinite(t)) ? (long ? '買い(ロング)' : '売り(ショート)') : '—');
+  $('rrWin').textContent = win;
+  let sug = '';
+  if (isFinite(risk) && risk > 0 && isFinite(e) && isFinite(s) && s !== e) {
+    const per = Math.abs(e - s); const n = Math.floor(risk / per / 100) * 100;
+    sug = n > 0 ? `許容損失から計算した株数: ${n.toLocaleString('ja-JP')}株(損失 ${yen(n * per)})` : `許容損失が1単元(100株)の損失 ${yen(per * 100)} より小さいです`;
+  }
+  $('rrSuggest').textContent = sug;
+}
+function renderRRLines() {
+  const m = panes[0]; if (!m || !m.candle) return;
+  (m.rrLines || []).forEach(pl => { try { m.candle.removePriceLine(pl); } catch (e) {} });
+  m.rrLines = [];
+  const { e, s, t } = curRR();
+  const add = (p, color, title, style) => { if (isFinite(p)) m.rrLines.push(m.candle.createPriceLine({ price: p, color, lineWidth: 2, lineStyle: style, axisLabelVisible: true, title })); };
+  add(e, tok('--fg'), '建値', 0); add(s, '#e0453a', '損切', 2); add(t, '#1f9d6b', '利確', 2);
+}
 
 /* ---------- UI ---------- */
 let warned = false;
@@ -689,6 +931,37 @@ document.querySelectorAll('[data-rg]').forEach(b => b.addEventListener('click', 
 $('resetParams').addEventListener('click', () => { P = Object.assign({}, DEFAULT_PARAMS); renderParams(); persist(); build(); });
 function colorLabel() { $('colorMode').textContent = 'ローソク足の色: ' + (jpColors ? '日本式(陽線赤・陰線青)' : '欧米式(陽線緑・陰線赤)'); }
 $('colorMode').addEventListener('click', () => { jpColors = !jpColors; colorLabel(); persist(); build(); });
+
+// drawing + RR wiring
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+(function () {
+  const box = $('swatches');
+  COLORS.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.style.background = c; b.setAttribute('aria-label', '線の色 ' + c); b.setAttribute('aria-pressed', String(c === penColor));
+    b.addEventListener('click', () => { penColor = c; saved.penColor = c; persist(); box.querySelectorAll('.swatch').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (preview) preview.applyOptions({ color: c }); });
+    box.appendChild(b); });
+})();
+$('clearDraw').addEventListener('click', () => {
+  const b = $('clearDraw');
+  if (!drawsOf().length) { toast('この銘柄に描いた線はありません。'); return; }
+  if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'もう一度押すと全部消します'; setTimeout(() => { b.dataset.confirm = ''; b.textContent = '線をすべて消す'; }, 3000); return; }
+  b.dataset.confirm = ''; b.textContent = '線をすべて消す';
+  saved.draw[curId] = []; persist(); renderDrawings(); toast('この銘柄の線をすべて消しました。');
+});
+['rrE', 'rrS', 'rrT', 'rrQ', 'rrRisk'].forEach(id => $(id).addEventListener('input', rrChanged));
+document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+  if (pickTarget === b.dataset.pick) { setTool('none'); return; }
+  setTool('pick'); pickTarget = b.dataset.pick; b.setAttribute('aria-pressed', 'true');
+  const m = panes[0]; if (m) m.el.classList.add('drawing');
+  toast('チャートをタップすると、その価格が' + { e: 'エントリー', s: '損切り', t: '利確' }[pickTarget] + 'に入ります。');
+  if (window.innerWidth < 700) $('charts').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}));
+$('rrNow').addEventListener('click', () => { if (!bars) return; $('rrE').value = bars[bars.length - 1][4]; rrChanged(); });
+document.querySelectorAll('[data-rrx]').forEach(b => b.addEventListener('click', () => {
+  const { e, s } = curRR();
+  if (!isFinite(e) || !isFinite(s) || e === s) { toast('先にエントリーと損切りを入れてください。', true); return; }
+  $('rrT').value = roundPx(e + (e - s) * Number(b.dataset.rrx)); rrChanged();
+}));
+$('rrClear').addEventListener('click', () => { ['rrE', 'rrS', 'rrT', 'rrRisk'].forEach(id => $(id).value = ''); rrChanged(); });
 
 // re-theme on host theme change
 const rebuild = () => { sig = ''; if (bars) build(); };
